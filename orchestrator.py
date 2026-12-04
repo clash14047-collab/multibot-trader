@@ -27,8 +27,12 @@ def run_orchestrator():
                 if signal in ["LONG", "SHORT"]:
                     risk_result = risk.calculate_position(executor.balance, price)
                     executor.execute(signal, price, risk_result['position_size'])
-                    
-                print(f"Signal: {signal} | Price: {price} | PNL: ${executor.update_pnl(price)} | Balance: ${round(executor.balance, 2)}")
+                
+                votes = ""
+                if "tech" in decision:
+                    votes = f"[tech: {decision['tech']}, vol: {decision['vol']}, trend: {decision['trend']}, liq: {decision['liq']}] | "
+                
+                print(f"{votes}Signal: {signal} | Price: {price} | PNL: ${executor.update_pnl(price)} | Balance: ${round(executor.balance, 2)}")
                 time.sleep(10)
             else:
                 time.sleep(10)
