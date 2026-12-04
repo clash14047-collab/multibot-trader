@@ -1,52 +1,46 @@
-from hyperliquid_info import HyperliquidInfo
 from technical_agent import TechnicalAgent
 from volume_agent import VolumeAgent
+from trend_agent import TrendAgent
+from liquidity_agent import LiquidityAgent
+from skeptic_agent import SkepticAgent
 
 class PresidentAgent:
     def __init__(self):
         self.tech = TechnicalAgent()
         self.vol = VolumeAgent()
+        self.trend = TrendAgent()
+        self.liq = LiquidityAgent()
+        self.skeptic = SkepticAgent()
 
     def decide(self, candles: list) -> dict:
         tech_res = self.tech.analyze(candles)
         vol_res = self.vol.analyze(candles)
-
-        tech_sig = tech_res['signal']
-        vol_sig = vol_res['signal']
+        trend_res = self.trend.analyze(candles)
+        liq_res = self.liq.analyze(candles)
+        
+        skeptic_res = self.skeptic.analyze(tech_res, vol_res, trend_res)
+        if skeptic_res['status'] == 'VETO':
+            return {"final_signal": "WAIT", "reason": f"VETO: {skeptic_res['reason']}"}
+        
+        signals = [tech_res['signal'], vol_res['signal'], trend_res['signal'], liq_res['signal']]
+        long_count = signals.count("LONG")
+        short_count = signals.count("SHORT")
 
         final_signal = "WAIT"
-        reason = "Agents disagree or no clear signal"
+        reason = "No majority (needs 3 out of 4 votes)"
 
-        if tech_sig == "LONG" and vol_sig == "LONG":
+        if long_count >= 3:
             final_signal = "LONG"
-            reason = "Both Technical and Volume are BULLISH"
-        elif tech_sig == "SHORT" and vol_sig == "SHORT":
+            reason = "Majority vote: LONG"
+        elif short_count >= 3:
             final_signal = "SHORT"
-            reason = "Both Technical and Volume are BEARBSH"
-        elif tech_sig == "LONG" and vol_sig == "WAIT":
-            final_signal = "LONG"
-            reason = "Technical is bullish, Volume is neutral"
-        elif tech_sig == "SHORT" and vol_sig == "WAIT":
-            final_signal = "SHORT"
-            reason = "Technical is bearish, Volume is neutral"
+            reason = "Majority vote: SHORT"
 
         return {
             "final_signal": final_signal,
             "reason": reason,
-            "technical_signal": tech_sig,
-            "volume_signal": vol_sig
+            "tech": tech_res['signal'],
+            "vol": vol_res['signal'],
+            "trend": trend_res['signal'],
+            "liq": liq_res['signal']
         }
-
-if __name__ == "__main__":
-    print("Fetching data for President Analysis...")
-    hl = HyperliquidInfo(testnet=True)
-    candles = hl.get_candles("BTC", interval="5m", lookback_hours=10)
-
-    if len(candles) > 50:
-        president = PresidentAgent()
-        result = president.decide(candles)
-        print("\n--- PRESIDENT FINAL DECISION ---")
-        for key, value in result.items():
-            print(f"{key}: {value}")
-    else:
-        print("Not enough data.")
