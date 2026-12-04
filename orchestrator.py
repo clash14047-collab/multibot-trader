@@ -2,19 +2,19 @@ import time
 from hyperliquid_info import HyperliquidInfo
 from president_agent import PresidentAgent
 from risk_agent import RiskAgent
+from executor import PaperExecutor
 
 def run_orchestrator():
     print("==== STARTING MULTI-AGENT ORCHESTRATOR ====")
     hl = HyperliquidInfo(testnet=True)
     president = PresidentAgent()
     risk = RiskAgent()
+    executor = PaperExecutor()
     
-    balance = 1000.0
     symbol = "BTC"
 
     try:
         while True:
-            print(f"\n[--- Fetching data for {symbol} ---]")
             candles = hl.get_candles(symbol, interval="5m", lookback_hours=10)
             
             if len(candles) > 50:
@@ -22,16 +22,15 @@ def run_orchestrator():
                 signal = decision['final_signal']
                 price = float(candles[-1]['c'])
                 
-                print(f"Signal: |{signal}| Price: {price}")
+                executor.update_pnl(price)
                 
                 if signal in ["LONG", "SHORT"]:
-                    risk_result = risk.calculate_position(balance, price)
-                    print(f"Risk Agent: Size: {risk_result['position_size']}, Risk: ${risk_result['risk_amount']}")
+                    risk_result = risk.calculate_position(executor.balance, price)
+                    executor.execute(signal, price, risk_result['position_size'])
                 
-                print("Waiting 10 seconds for next iteration...")
+                print(f"Signal: {signal} | Price: {price} | PNL: ${executor.update_pnl(price)}")
                 time.sleep(10)
             else:
-                print("Not enough candles. Retrying...")
                 time.sleep(10)
     except KeyboardInterrupt:
         print("\nStopping Orchestrator...")
